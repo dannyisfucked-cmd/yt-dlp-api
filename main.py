@@ -1,5 +1,7 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_file
 import yt_dlp
+import os
+import uuid
 
 app = Flask(__name__)
 
@@ -8,22 +10,20 @@ def download():
     url = request.args.get('url')
     if not url:
         return jsonify({'error': 'No URL provided'}), 400
-    
+
+    filename = f"/tmp/{uuid.uuid4()}.mp4"
+
     ydl_opts = {
         'format': 'best[ext=mp4]/best',
+        'outtmpl': filename,
         'quiet': True,
         'no_warnings': True,
     }
-    
+
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-            video_url = info.get('url') or info['formats'][-1]['url']
-            return jsonify({
-                'success': True,
-                'url': video_url,
-                'title': info.get('title', ''),
-            })
+            ydl.download([url])
+        return send_file(filename, mimetype='video/mp4', as_attachment=True, download_name='video.mp4')
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
